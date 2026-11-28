@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Tandem P3 - API GraphQL",
-    "description": "Pruebas de la API GraphQL (Producto 3). Ejecutar con Collection Runner en orden: el login guarda el token y el alta de intercambio guarda su id. Requiere el servidor en http://localhost:4000/graphql.",
+    "description": "Pruebas de la API GraphQL (Producto 3). Requiere el servidor en http://localhost:4000/graphql con los datos de demo (npm run seed).\n\nEjecutar con el Collection Runner de Postman en orden (el login guarda el token y el alta de intercambio guarda su id), o por línea de comandos: npx newman run postman/Tandem-P3-GraphQL.postman_collection.json\n\nBloques: 1 autenticación, 2 usuarios, 3 intercambios, 4 consultas avanzadas ($lookup y aggregate), 5 borrado y logout, 6 sin token, 7 seguridad HTTP (helmet y límite de intentos de login). El bloque 7 usa emails inventados, así que no bloquea a ningún usuario de demo.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -25,6 +25,10 @@
     },
     {
       "key": "intercambioId",
+      "value": ""
+    },
+    {
+      "key": "emailBloqueo",
       "value": ""
     }
   ],
@@ -782,7 +786,116 @@
       ]
     },
     {
-      "name": "4 - Borrado de usuario y logout",
+      "name": "4 - Consultas avanzadas ($lookup y aggregate)",
+      "item": [
+        {
+          "name": "Autor unido con $lookup en cada intercambio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Sin errores GraphQL', () => pm.expect(r.errors).to.be.undefined);",
+                  "pm.test('Cada intercambio trae su autor', () => r.data.intercambios.forEach((i) => pm.expect(i.autor).to.not.be.null));",
+                  "pm.test('El email del autor coincide con el del intercambio', () => r.data.intercambios.forEach((i) => pm.expect(i.autor.email).to.eql(i.email)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  intercambios { id titulo email autor { id nombre email } }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "El autor no expone passwordHash",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Error de validación (el campo no existe en el esquema)', () => pm.expect(r.errors[0].extensions.code).to.eql('GRAPHQL_VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  intercambios { autor { passwordHash } }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "estadisticas (por tipo y por mes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Sin errores GraphQL', () => pm.expect(r.errors).to.be.undefined);",
+                  "const e = r.data.estadisticas;",
+                  "const suma = (l) => l.reduce((t, x) => t + x.total, 0);",
+                  "pm.test('Hay datos por tipo y por mes', () => { pm.expect(e.porTipo).to.not.be.empty; pm.expect(e.porMes).to.not.be.empty; });",
+                  "pm.test('Los tipos son OFREZCO_IDIOMA o BUSCO_IDIOMA', () => e.porTipo.forEach((t) => pm.expect(['OFREZCO_IDIOMA', 'BUSCO_IDIOMA']).to.include(t.tipo)));",
+                  "pm.test('Los meses tienen formato AAAA-MM', () => e.porMes.forEach((m) => pm.expect(m.mes).to.match(/^\\d{4}-\\d{2}$/)));",
+                  "pm.test('La suma por tipo coincide con la suma por mes', () => pm.expect(suma(e.porTipo)).to.eql(suma(e.porMes)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  estadisticas {\n    porTipo { tipo total }\n    porMes { mes total }\n  }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - Borrado de usuario y logout",
       "item": [
         {
           "name": "Borrar usuario (en cascada)",
@@ -886,7 +999,7 @@
       ]
     },
     {
-      "name": "5 - Sin token",
+      "name": "6 - Sin token",
       "item": [
         {
           "name": "yo sin token",
@@ -982,6 +1095,337 @@
               "mode": "graphql",
               "graphql": {
                 "query": "mutation {\n  altaIntercambio(input: { titulo: \"Sin token\", email: \"laura@tandem.com\", fecha: \"2026-12-01\", descripcion: \"x\", tipo: OFREZCO_IDIOMA }) {\n    id\n  }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "estadisticas sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Código UNAUTHENTICATED', () => pm.expect(r.errors[0].extensions.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query {\n  estadisticas { porTipo { total } }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 - Seguridad HTTP (helmet y límite de login, requiere la PR de seguridad)",
+      "item": [
+        {
+          "name": "Cabeceras de seguridad de helmet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('X-Content-Type-Options: nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));",
+                  "pm.test('No se anuncia X-Powered-By', () => pm.expect(pm.response.headers.has('X-Powered-By')).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"cabeceras@tandem.com\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login fallido 1 de 5",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('emailBloqueo', 'bloqueo-' + Date.now() + '@tandem.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Todavía no está bloqueado: BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login fallido 2 de 5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Todavía no está bloqueado: BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login fallido 3 de 5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Todavía no está bloqueado: BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login fallido 4 de 5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Todavía no está bloqueado: BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login fallido 5 de 5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Todavía no está bloqueado: BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Sexto intento: bloqueado (429)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Estado HTTP 429', () => pm.response.to.have.status(429));",
+                  "pm.test('Código TOO_MANY_REQUESTS', () => pm.expect(r.errors[0].extensions.code).to.eql('TOO_MANY_REQUESTS'));",
+                  "pm.test('Indica cuántos segundos esperar', () => pm.expect(r.errors[0].extensions.reintentarEnSegundos).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"{{emailBloqueo}}\", password: \"mala\") { token }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Otro email no queda bloqueado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test('Sigue siendo BAD_USER_INPUT', () => pm.expect(r.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  login(email: \"otro-usuario@tandem.com\", password: \"mala\") { token }\n}",
                 "variables": "{}"
               }
             },
