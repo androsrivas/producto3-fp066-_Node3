@@ -6,6 +6,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { readFileSync } from "node:fs";
 import { ApolloServer } from "@apollo/server";
+import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/disabled";
 import { expressMiddleware } from "@as-integrations/express5";
 import { crearContexto } from "./graphql/contexto.js";
 import { conectar, cerrar } from "./db/conexion.js";
@@ -15,7 +16,7 @@ import { crearFormatearError } from "./utils/errores.js";
 
 const app = express();
 // Cabeceras de seguridad. Fuera de producción se desactiva solo la CSP para que funcione Apollo Sandbox.
-app.use(helmet({ contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false }));
+app.use(helmet({ contentSecurityPolicy: config.produccion ? undefined : false }));
 // CORS: solo los orígenes de CORS_ORIGIN; si está vacío, cualquiera (desarrollo)
 app.use(cors(config.corsOrigenes.length ? { origin: config.corsOrigenes } : undefined));
 app.use(express.json());
@@ -41,6 +42,8 @@ const servidorApollo = new ApolloServer({
     // porque revelaría rutas locales del servidor.
     includeStacktraceInErrorResponses: !config.produccion,
     formatError: crearFormatearError(config.produccion),
+    // En producción la CSP de helmet rompería la landing page de Apollo: se desactiva
+    plugins: config.produccion ? [ApolloServerPluginLandingPageDisabled()] : [],
 });
 await servidorApollo.start();
 

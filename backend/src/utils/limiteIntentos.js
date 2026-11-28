@@ -38,13 +38,20 @@ export function crearLimitador({ max, ventanaMs, ahora = Date.now }) {
             return r.fallos >= max ? Math.ceil((r.caduca - t) / 1000) : 0;
         },
 
-        /** Anota un intento fallido (la ventana empieza en el primer fallo) */
+        /**
+         * Anota un intento fallido. La ventana empieza en el primer fallo; al llegar al máximo
+         * se renueva, para que el bloqueo dure siempre ventanaMs completos desde el último fallo.
+         */
         registrarFallo(clave) {
             limpiar();
             const t = ahora();
             const r = registros.get(clave);
-            if (r) r.fallos += 1;
-            else registros.set(clave, { fallos: 1, caduca: t + ventanaMs });
+            if (!r) {
+                registros.set(clave, { fallos: 1, caduca: t + ventanaMs });
+                return;
+            }
+            r.fallos += 1;
+            if (r.fallos >= max) r.caduca = t + ventanaMs;
         },
 
         /** Borra los fallos de una clave (tras un acierto) */
