@@ -1,5 +1,5 @@
 // src/data/demo.js
-// Datos de ejemplo para poder probar la apliación.
+// Datos de ejemplo para poder probar la aplicación.
 import * as usuariosRepo from "../repositories/usuarios.js";
 import * as intercambiosRepo from "../repositories/intercambios.js";
 import { hashPassword } from "../services/auth.js";
@@ -45,8 +45,8 @@ export const INTERCAMBIOS_DEMO = [
 ];
 
 /**
- * Carga los usuarios e intercambios de ejemplo. Es idempotente: ants de crear cada usuario, borra sus intercambios y a él mismo, así que ejecutarla varias veces no duplica nada.
- * Los errores no se capturan aquí: seed.js
+ * Carga los usuarios e intercambios de ejemplo. Es idempotente: antes de crear cada usuario, borra sus intercambios y a él mismo, así que ejecutarla varias veces no duplica nada.
+ * Los errores no se capturan aquí: los gestiona seed.js.
  * @returns {Promise<void>}
  */
 export async function cargarDatosDemo() {

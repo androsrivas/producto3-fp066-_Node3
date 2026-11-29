@@ -5,6 +5,7 @@ import { errorNoEncontrado, errorValidacion, requerirAuth } from "../../utils/er
 import { esEmail, esFecha, longitudEntre } from "../../utils/validacion.js";
 
 /**
+ * Valida los datos de alta de un intercambio.
  * El tipo no se comprueba aquí: el enum TipoIntercambio del esquema ya rechaza valores no válidos.
  * @param {{ titulo:string, email:string, fecha:string, descripcion:string }} datos
  * @throws {GraphQLError} BAD_USER_INPUT si algún campo no es válido o el email no existe.
@@ -42,19 +43,47 @@ function normalizarIntercambio(datos) {
     };
 }
 
+/**
+ * Resolvers de intercambios, de la selección del Dashboard, de las estadísticas y del campo `autor`.
+ * @type {{ Query: object, Mutation: object, Intercambio: object }}
+ */
 export const resolversIntercambios = {
     Query: {
-        // filtro es null si no se envía, y el repositorio solo asume un objeto vacío con undefined
+        /**
+         * Lista los intercambios (cada uno con su autor), opcionalmente filtrados por tipo y/o email.
+         * El filtro es null si no se envía; el repositorio espera un objeto vacío.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {{ filtro?: { tipo?: string, email?: string } | null }} args - Filtro opcional.
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<object[]>} Intercambios ordenados por fecha.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         intercambios: async (_, { filtro }, contexto) => {
             requerirAuth(contexto);
             return intercambiosRepo.listar(filtro ?? {});
         },
 
+        /**
+         * Lista los intercambios seleccionados en el Dashboard.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {object} __ - Argumentos (esta operación no tiene).
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<object[]>} Intercambios seleccionados, con su autor.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         seleccionados: async (_, __, contexto) => {
             requerirAuth(contexto);
             return intercambiosRepo.listarSeleccionados();
         },
 
+        /**
+         * Cuenta los intercambios por tipo y por mes con una sola consulta aggregate.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {object} __ - Argumentos (esta operación no tiene).
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<{ porTipo: Array<{ tipo: string, total: number }>, porMes: Array<{ mes: string, total: number }> }>}
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         estadisticas: async (_, __, contexto) => {
             requerirAuth(contexto);
             return intercambiosRepo.estadisticas();
@@ -62,17 +91,43 @@ export const resolversIntercambios = {
     },
 
     Mutation: {
+        /**
+         * Crea un intercambio. El email debe ser el de un usuario existente.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {{ input: { titulo: string, email: string, fecha: string, descripcion: string, tipo: string } }} args - Datos del intercambio.
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<object>} Intercambio creado.
+         * @throws {GraphQLError} BAD_USER_INPUT si algún dato no es válido o el email no pertenece a ningún usuario.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         altaIntercambio: async (_, { input }, contexto) => {
             requerirAuth(contexto);
             await validarIntercambio(input);
             return intercambiosRepo.crear(normalizarIntercambio(input));
         },
 
+        /**
+         * Borra un intercambio (y, si estaba seleccionado, desaparece de la selección).
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {{ id: string }} args - Id del intercambio.
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<boolean>} true si existía y se ha borrado; false si no existe o el id no es válido.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         borrarIntercambio: async (_, { id }, contexto) => {
             requerirAuth(contexto);
             return intercambiosRepo.borrar(id);
         },
 
+        /**
+         * Marca un intercambio como seleccionado en el Dashboard.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {{ id: string }} args - Id del intercambio.
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<object>} Intercambio actualizado.
+         * @throws {GraphQLError} NOT_FOUND si el intercambio no existe.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         seleccionarIntercambio: async (_, { id }, contexto) => {
             requerirAuth(contexto);
             const intercambio = await intercambiosRepo.seleccionar(id);
@@ -80,6 +135,15 @@ export const resolversIntercambios = {
             return intercambio;
         },
 
+        /**
+         * Quita un intercambio de la selección del Dashboard.
+         * @param {object} _ - Objeto padre (no se usa).
+         * @param {{ id: string }} args - Id del intercambio.
+         * @param {import("../contexto.js").Contexto} contexto - Contexto de la petición (usuario autenticado).
+         * @returns {Promise<object>} Intercambio actualizado.
+         * @throws {GraphQLError} NOT_FOUND si el intercambio no existe.
+         * @throws {GraphQLError} UNAUTHENTICATED si no hay sesión iniciada.
+         */
         deseleccionarIntercambio: async (_, { id }, contexto) => {
             requerirAuth(contexto);
             const intercambio = await intercambiosRepo.deseleccionar(id);
@@ -92,6 +156,12 @@ export const resolversIntercambios = {
     // Solo si el intercambio viene sin autor (p. ej. recién creado o seleccionado) se busca por email.
     // Usuario no tiene passwordHash en el esquema, así que no se expone aunque el repositorio lo devuelva.
     Intercambio: {
+        /**
+         * Autor de un intercambio. Los listados ya lo traen unido con $lookup; si viene sin autor
+         * (p. ej. recién creado o seleccionado) se busca por email.
+         * @param {{ autor?: object, email: string }} intercambio - Intercambio padre.
+         * @returns {object|null|Promise<object|null>} Usuario autor, o null si ya no existe.
+         */
         autor: (intercambio) => intercambio.autor ?? usuariosRepo.buscarPorEmail(intercambio.email),
     },
 };
