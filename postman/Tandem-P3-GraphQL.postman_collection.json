@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Tandem P3 - API GraphQL",
-    "description": "Pruebas de la API GraphQL (Producto 3). Requiere el servidor en http://localhost:4000/graphql con los datos de demo (npm run seed).\n\nEjecutar con el Collection Runner de Postman en orden (el login guarda el token y el alta de intercambio guarda su id), o por línea de comandos: npx newman run postman/Tandem-P3-GraphQL.postman_collection.json\n\nBloques: 1 autenticación, 2 usuarios, 3 intercambios, 4 consultas avanzadas ($lookup y aggregate), 5 borrado y logout, 6 sin token, 7 seguridad HTTP (helmet y límite de intentos de login). El bloque 7 usa emails inventados, así que no bloquea a ningún usuario de demo.",
+    "description": "Pruebas de la API GraphQL (Producto 3). Requiere el servidor en http://localhost:4000/graphql con los datos de demo (npm run seed).\n\nEjecutar con el Collection Runner de Postman en orden (el login guarda el token y el alta de intercambio guarda su id), o por línea de comandos: npx newman run postman/Tandem-P3-GraphQL.postman_collection.json\n\nBloques: 1 autenticación, 2 usuarios, 3 intercambios, 4 consultas avanzadas ($lookup y aggregate), 5 borrado y logout, 6 sin token, 7 seguridad HTTP (helmet y límite de intentos de login). El bloque 7 genera emails inventados y distintos en cada ejecución, así que no bloquea a ningún usuario de demo y se puede repetir sin esperar los 15 minutos del bloqueo.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -29,6 +29,14 @@
     },
     {
       "key": "emailBloqueo",
+      "value": ""
+    },
+    {
+      "key": "emailCabeceras",
+      "value": ""
+    },
+    {
+      "key": "emailOtro",
       "value": ""
     }
   ],
@@ -1153,6 +1161,15 @@
           "name": "Cabeceras de seguridad de helmet",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('emailCabeceras', 'cabeceras-' + Date.now() + '@tandem.com');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1169,7 +1186,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "mutation {\n  login(email: \"cabeceras@tandem.com\", password: \"mala\") { token }\n}",
+                "query": "mutation {\n  login(email: \"{{emailCabeceras}}\", password: \"mala\") { token }\n}",
                 "variables": "{}"
               }
             },
@@ -1409,6 +1426,15 @@
           "name": "Otro email no queda bloqueado",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('emailOtro', 'otro-' + Date.now() + '@tandem.com');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1425,7 +1451,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "mutation {\n  login(email: \"otro-usuario@tandem.com\", password: \"mala\") { token }\n}",
+                "query": "mutation {\n  login(email: \"{{emailOtro}}\", password: \"mala\") { token }\n}",
                 "variables": "{}"
               }
             },

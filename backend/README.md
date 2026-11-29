@@ -46,7 +46,7 @@ El servidor no arranca si falta una variable obligatoria. `.env` no se sube al r
 | `PORT` | No | `4000` | Puerto de Express |
 | `JWT_EXPIRES` | No | `2h` | Caducidad del token (formato de `jsonwebtoken`) |
 | `NODE_ENV` | No | | `production` oculta los detalles de los errores internos y desactiva la landing page de Apollo |
-| `CORS_ORIGIN` | No | cualquiera | Orígenes permitidos por CORS, separados por comas (la URL del frontend). Vacío solo en desarrollo |
+| `CORS_ORIGIN` | No | cualquiera | Orígenes permitidos por CORS, separados por comas (la URL del frontend). Vacío = cualquier origen; conviene fijarlo cuando haya un frontend desplegado |
 | `LOGIN_MAX_INTENTOS` | No | `5` | Intentos de login fallidos por email antes de bloquear |
 | `LOGIN_VENTANA_MIN` | No | `15` | Minutos de bloqueo |
 
@@ -169,9 +169,9 @@ Con el servidor en marcha y los datos de ejemplo cargados:
 
 ## Despliegue (Render + MongoDB Atlas)
 
-1. **Atlas:** crea un clúster, un usuario de base de datos y, en *Network Access*, permite la IP de Render (o `0.0.0.0/0` para pruebas). Copia la URI `mongodb+srv://...`.
+1. **Atlas:** crea un clúster, un usuario de base de datos y, en *Network Access*, permite el acceso desde cualquier IP (`0.0.0.0/0`), porque Render Free no tiene IP fija. Copia la URI `mongodb+srv://...`.
 2. **Render:** crea un *Web Service* desde el repositorio con *Root Directory* `backend`, *Build Command* `npm install` y *Start Command* `npm start`.
-3. **Variables de entorno en Render:** `MONGODB_URI` (la de Atlas), `JWT_SECRET`, `NODE_ENV=production` y `CORS_ORIGIN` (URL del frontend). Render define `PORT` por su cuenta.
+3. **Variables de entorno en Render:** `MONGODB_URI` (la de Atlas), `MONGODB_DB`, `JWT_SECRET`, `JWT_EXPIRES` y `NODE_ENV=production`. `CORS_ORIGIN` (URL del frontend) es opcional mientras no haya un frontend desplegado. Render define `PORT` por su cuenta.
 4. **Datos de ejemplo:** el servidor ya no los carga al arrancar. Ejecuta `npm run seed` **una vez** en local con `MONGODB_URI` apuntando a Atlas.
 
 ## Flujo de trabajo del equipo
