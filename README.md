@@ -1,5 +1,7 @@
 # Tándem · Producto 2 (FP066)
 
+> **Producto 3 (backend GraphQL + MongoDB):** la documentación del servidor está en [`backend/README.md`](backend/README.md). Lo que sigue describe el frontend del Producto 2.
+
 Frontend de la plataforma de intercambio de idiomas con persistencia en el navegador
 y APIs de HTML5 (localStorage, IndexedDB, canvas y drag and drop). Vanilla JS con módulos ES y Bootstrap 5.3.3.
 
