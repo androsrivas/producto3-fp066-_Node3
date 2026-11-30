@@ -4,8 +4,17 @@ import { verificarToken } from "../services/auth.js";
 import * as usuariosRepo from "../repositories/usuarios.js";
 
 /**
- * @param {{ req: import("express").Request }} params
- * @returns {Promise<{ usuario: object|null }>}
+ * Contexto que Apollo pasa a todos los resolvers de una petición.
+ * @typedef {object} Contexto
+ * @property {object|null} usuario - Usuario autenticado (sin passwordHash), o null si no hay un token válido.
+ */
+
+/**
+ * Lee el JWT de la cabecera `Authorization: Bearer <token>` y carga el usuario al que pertenece.
+ * Si falta, está mal formado, ha caducado o el usuario ya no existe, el usuario del contexto es null
+ * (la operación se rechaza después con `requerirAuth`, no aquí).
+ * @param {{ req: import("express").Request }} params - Petición HTTP de Express.
+ * @returns {Promise<Contexto>} Contexto con el usuario autenticado o null.
  */
 export async function crearContexto({ req }) {
     const cabecera = req.headers.authorization ?? "";
