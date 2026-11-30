@@ -4,6 +4,9 @@ API GraphQL con **Node.js + Express + Apollo Server** y persistencia en **MongoD
 Sustituye a la persistencia en el navegador del Producto 2: mismos datos (usuarios e intercambios de idiomas),
 ahora en un servidor con autenticación JWT.
 
+**Demo desplegada en Render:** `https://node3-tandem.onrender.com/graphql` (usar con Postman, método POST).
+Comprobación rápida: `https://node3-tandem.onrender.com/healthy`. La primera petición puede tardar unos 50 s si el servicio está dormido.
+
 ## Requisitos
 
 - Node.js 22 o superior
